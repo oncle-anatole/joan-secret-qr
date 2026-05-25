@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Jojophone</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.4/howler.min.js"></script>
+    <style>
+        @font-face {
+            font-family: 'Determination';
+            /* Remplace par le vrai nom de ton fichier */
+            src: url('fonts/DeterminationSansWebRegular.ttf') format('truetype'); 
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        body { 
+            margin: 0; padding: 0; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            min-height: 100vh; background-color: #1a1a1a; color: white; font-family: 'Determination', sans-serif;
+            overflow: hidden;
+        }
+
+        h2 { text-align: center; margin-bottom: 20px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+
+        /* === LE CONTENEUR PRINCIPAL DE CALIBRATION === */
+        #jojophone-container {
+            position: relative;
+            /* width: 90vw; -- Taille sur mobile */
+            /* max-width: 600px; -- Taille max sur bureau */
+            width: 100%; /* S'adapte à la div parente */
+            max-width: none; /* Désactivé pour le test de calibration */
+            height: auto; /* Hauteur auto */
+            background-image: url('images/jojophoneled.png'); /* Chemin vers votre image */
+            background-size: contain; /* L'image ENTIÈRE est visible */
+            background-position: center;
+            background-repeat: no-repeat;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            /* Aspect ratio estimé de l'image (L/H) */
+            aspect-ratio: 16 / 12; 
+        }
+
+        #upper {
+            background-image: url('images/yess.png');
+            position: relative;
+            width: 100%;
+           /* height: 100vh;*/ /* Prend 100% de la hauteur du viewport (écran) */
+            /*min-height: 400px;*/ /* Ou une valeur fixe en pixels */
+            height: auto; 
+            aspect-ratio: 16 / 9; /* L'élément calculera sa hauteur tout seul par rapport à sa largeur */
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            display: none; 
+        }
+
+        /* === ZONE DE SUPERPOSITION DES TOUCHES === */
+        #keys-overlay {
+            position: absolute;
+            /* Positionner précisément sur la zone des touches visuelles (rectangle beige/gris clair) */
+            bottom: 15.1%; /* Distance du bas en % */
+            left: 19.8%; /* Distance de la gauche en % */
+            width: 76%; /* Largeur totale de la zone en % */
+            height: 16%; /* Hauteur totale de la zone en % */
+            display: flex;
+            gap: 0.1%; /* Très faible espace entre les touches virtuelles */
+        }
+
+        #sylus-ovl {
+            position: absolute;
+            /* Positionner précisément sur la zone des touches visuelles (rectangle beige/gris clair) */
+            bottom: 36%; /* Distance du bas en % */
+            left: 30%; /* Distance de la gauche en % */
+            width: 68%; /* Largeur totale de la zone en % */
+            height: 8%; /* Hauteur totale de la zone en % */
+            display: flex;
+            gap: 0.1%; /* Très faible espace entre les touches virtuelles */
+        }
+
+        #sylus-btn {
+            flex: 1; 
+            background: rgba(255, 255, 255, 0); /* Totalement transparent par défaut */
+            border: none;
+            cursor: pointer;
+            outline: none;
+        }
+
+        /* === BOUTONS HTML TRANSPARENTS === */
+        .key-button {
+            flex: 1; /* Distribuer l'espace */
+            background: rgba(255, 255, 255, 0); /* Totalement transparent par défaut */
+            border: none;
+            cursor: pointer;
+            outline: none;
+            touch-action: manipulation;
+            /* Transition pour le feedback visuel de test */
+            transition: background 0.1s; 
+
+            position: relative;
+        }
+
+        /* --- MODE CALIBRATION : Rendre les boutons visibles pour le test --- */
+        /* .key-button { background: rgba(0, 255, 255, 0.3) !important; border: 1px solid cyan !important; } */
+
+        /* Feedback visuel au toucher */
+        .key-button.active {
+            background: rgba(255, 255, 255, 0.3); 
+            /*transform: scale(0.98);*/
+        }
+
+        /* L'affichage du code en cours */
+        #affichage-code {
+            /*display: flex;
+            gap: 15px;
+            margin-top: 30px;
+            height: 50px;*/
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            height: 50px;
+            z-index: 10;
+        }
+
+        .slot {
+            width: 45px;
+            height: 45px;
+            border-radius: 10%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2em;
+            color: white;
+            transition: all 0.3s ease;
+        }
+
+        .slot.filled {
+            background: rgba(255, 255, 255, 0.9);
+            border-color: white;
+            color: #333;
+            transform: scale(1.1);
+        }
+
+        .slot.error {
+            background: rgba(231, 76, 60, 0.9);
+            border-color: #e74c3c;
+            color: white;
+            animation: shake 0.4s;
+        }
+
+        /* --- Animation d'erreur pour le titre --- */
+        .titre-erreur {
+            animation: shake 0.4s;
+            color: #e74c3c;
+        }
+
+        /* Le lien caché */
+        #lien-secret { 
+            /*display: none; 
+            margin-top: 30px;
+            padding: 15px 40px; 
+            background: var(--couleur-bouton-succes); 
+            color: white; 
+            text-decoration: none; 
+            border-radius: 50px; 
+            font-weight: bold; 
+            font-size: 1.3em; 
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4);
+            animation: pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            transition: transform 0.2s;*/
+            display: none; 
+            margin-top: 20px;
+            padding: 15px 40px; 
+            background: #e74c3c; 
+            color: white; 
+            text-decoration: none; 
+            border-radius: 50px; 
+            font-weight: bold; 
+            font-size: 1.3em; 
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4);
+            animation: pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            z-index: 10;
+        }
+
+        /*#lien-secret:active {
+            transform: scale(0.95);
+        }*/
+
+        @keyframes pop { 
+            0% { transform: scale(0.5); opacity: 0; } 
+            100% { transform: scale(1); opacity: 1; } 
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+
+        /* --- Overlay pour l'image temporaire --- */
+        #overlay-image-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-color: transparent; /* Tu peux mettre rgba(0,0,0,0.5) pour assombrir le fond */
+            z-index: 9999; /* S'assure que c'est au-dessus de TOUT le reste */
+            opacity: 0;
+            pointer-events: none; /* Ultra important : ça empêche l'image de bloquer tes clics sur le piano */
+            transition: opacity 0.3s ease; /* Petit effet de fondu doux */
+        }
+        
+        #overlay-image-container.visible {
+            opacity: 1;
+        }
+
+        
+        /* === GESTION DE L'IMAGE INDÉPENDANTE (À coller en dessous) === */
+        .key-button .hint-image {
+          position: absolute;
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 100%;
+          background-size: contain;
+          background-position: center;
+          background-repeat: no-repeat;
+          
+          opacity: 0; /* Cachée par défaut */
+          pointer-events: none; /* Reçoit le clic mais le laisse traverser vers le bouton */
+          transition: opacity 0.3s ease; /* Ton effet de fondu doux */
+        }
+
+        /* Quand le bouton parent reçoit la classe .visible via JavaScript */
+        .key-button.visible .hint-image {
+          opacity: 0.7;
+        }
+
+        /* === TES IMAGES SPÉCIFIQUES PAR TOUCHE === */
+        #key5 .hint-image {
+          background-image: url('images/syluscrow10.png');
+        }
+
+        #key8 .hint-image {
+            
+            width: 70%;
+          height: 70%;
+          background-image: url('images/syluscrow10.png');
+        }
+    </style>
+</head>
+<body>
+    <!-- Conteneur caché pour l'image qui apparaitra au premier plan -->
+    <div id="overlay-image-container"></div>
+    <h2 id="titre-consigne">Tell Toby Fox how much you dislike this idea...</h2>
+    <div id="upper"></div>
+
+    <div id="jojophone-container">
+        <div id="sylus-ovl">
+            <button id="sylus-btn"></button>
+        </div>
+        <div id="keys-overlay">
+            <button class="key-button" data-key="1"></button>
+            <button class="key-button" data-key="2"></button>
+            <button class="key-button" data-key="3"></button>
+            <button class="key-button" data-key="4"></button>
+            <button id="key5" class="key-button" data-key="5"><div class="hint-image"></div></button>
+            <button class="key-button" data-key="6"></button>
+            <button class="key-button" data-key="7"></button>
+            <button id="key8" class="key-button" data-key="8"><div class="hint-image"></div></button>
+        </div>
+    </div>
+
+    <div id="affichage-code">
+        <div class="slot"></div>
+        <div class="slot"></div>
+        <div class="slot"></div>
+        <div class="slot"></div>
+    </div>
+
+    <a id="lien-secret" href="https://photos.app.goo.gl/MtcpobH46H7ZEPwx5" target="_blank">OH WOW! you hate 6 7? what a coincidence! me too! Click here to claim your award 🎁 (not a rickroll ;))</a>
+
+    <script>
+        //const entry = new Howl({ src: ['sons/entry.mp3'] });
+        window.onload = function() {
+            //new Howl({ src: ['sons/entry.mp3'] }).play();
+            console.log("entry");
+        };
+        
+        // Charger les sons avec Howler.js et gérer les clics comme avant...
+        // Associer .key-button.data-key à .son.replace('son', '')
+
+        // 1. Chargement des 8 fichiers audio
+        const sons = {
+            '1': new Howl({ src: ['sons/digits/one10.mp3'] }),
+            '2': new Howl({ src: ['sons/digits/two.mp3'] }),
+            '3': new Howl({ src: ['sons/digits/three10.mp3'] }),
+            '4': new Howl({ src: ['sons/digits/four13.mp3'] }),
+            '5': new Howl({ src: ['https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/G4.mp3'] }),
+            '6': new Howl({ src: ['https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/A4.mp3'] }),
+            '7': new Howl({ src: ['sons/digits/seven0db.mp3'] }),
+            '8': new Howl({ src: ['sons/digits/eight13.mp3'] }),
+            'found': new Howl({ src: ['sons/ouiyes.mp3'] }),
+            'youwin': new Howl({ src: ['sons/youwin.mp3'] }),
+            'zicfin': new Howl({ src: ['sons/luhrmusic_compress.mp3'], html5: true, volume: 0.5 })
+        };
+
+        const error_sounds = {
+            'error3': new Howl({ src: ['sons/wrong/heavyhit.mp3'], html5: true, volume: 0.4 }),
+            'error1': new Howl({ src: ['sons/wrong/splat.mp3'], html5: true}),
+            'error2': new Howl({ src: ['sons/wrong/glitch.mp3'], html5: true})
+        };
+
+        const toolong_sounds = {
+            'toolong1': new Howl({ src: ['sons/toolong/toolong1.mp3'] }),
+            'toolong2': new Howl({ src: ['sons/toolong/toolong2.mp3'] }),
+            'toolong3': new Howl({ src: ['sons/toolong/toolong3.mp3'] })
+        };
+
+        const titleText = [
+            "Tell Toby Fox how much you dislike this idea...",
+            "Common' you really dislike this idea, or do you? :|",
+            "Are you even a real fan? ...",
+            "Maybe you really do prefer Love and Deepspace? UwU",
+            "Forget about Kris, ask Sylus uh",
+            "Sooo? What is it that you hate?"
+        ]
+
+        const sylusSounds = {
+            'sylus1': new Howl({ src: ['sons/sylus/sylusgreetings.mp3'] }),
+            'sylus2': new Howl({ src: ['sons/sylus/notacosplayer.mp3'] }),
+            'sylus3': new Howl({ src: ['sons/sylus/tickles.mp3'] }),
+            'sylus4': new Howl({ src: ['sons/sylus/takeourtime.mp3'] }),
+            'sylus5': new Howl({ src: ['sons/sylus/joanhint.mp3'] }),
+            'sylus6': new Howl({ src: ['sons/sylus/believeinyou.mp3'] }),
+            'sylus7': new Howl({ src: ['sons/sylus/mephisto1.mp3'] }),
+            'sylus8': new Howl({ src: ['sons/sylus/mephisto2.mp3'] })
+        };
+
+        // 2. La combinaison secrète de 4 notes
+        const secretCode = ["5", "8", "6", "7"];
+        let currentInput = [];
+        let isLocked = false; // Permet de bloquer la saisie pendant l'animation d'erreur
+        let hasWon = false;
+        let tries = 0;
+        let toolong_count = 0;
+        let errorid = 1;
+        let sylusCounter = 0;
+        let sylusPressCount = 0;
+        let remSize = 1;
+        const isDivisible = (dividend, divisor) => dividend % divisor === 0;
+
+        const sylus = document.getElementById('sylus-btn');
+        const touches = document.querySelectorAll('.key-button');
+        const slots = document.querySelectorAll('.slot');
+        const lienSecret = document.getElementById('lien-secret');
+        const affichageCode = document.getElementById('affichage-code');
+        const upper = document.getElementById('upper');
+        const titreConsigne = document.getElementById('titre-consigne'); // Sélection du titre
+        const overlayContainer = document.getElementById('overlay-image-container'); // Sélection de l'overlay
+        const key5 = document.getElementById('key5');
+        const key8 = document.getElementById('key8');
+        const jojophoneCtn = document.getElementById('jojophone-container');
+
+        // === NOUVELLE FONCTION POUR AFFICHER UNE IMAGE TEMPORAIRE ===
+        // Utilisation: afficherImageTemporaire('chemin/vers/image.png', 2000);
+        function afficherImageTemporaire(urlImage, dureeEnMs = 1500) {
+            overlayContainer.style.backgroundImage = `url('${urlImage}')`;
+            overlayContainer.classList.add('visible');
+
+            // Cache l'image après le délai indiqué
+            setTimeout(() => {
+                overlayContainer.classList.remove('visible');
+            }, dureeEnMs);
+        }
+
+        function afficherHint() {
+          const touche5 = document.getElementById('key5');
+          const touche8 = document.getElementById('key8');
+          
+          if (touche5 && touche8) {
+            setTimeout(() => {
+                touche5.classList.add('visible');
+                sylusSounds["sylus7"].play();
+                setTimeout(() => {
+                    touche5.classList.remove('visible');
+                    setTimeout(() => {
+                        touche8.classList.add('visible');
+                        sylusSounds["sylus8"].play();
+                        setTimeout(() => {
+                            touche8.classList.remove('visible');
+                        }, 1500);
+                    }, 1000);
+                }, 1500);
+            }, 3500);
+          }
+        }
+
+        // === NOUVELLE FONCTION POUR CHANGER LE TITRE ===
+        // Utilisation: changerTitre("Mon nouveau texte", "1.5em");
+        function changerTitre(nouveauTexte, taillePolice = null) {
+            if (nouveauTexte) {
+                titreConsigne.innerHTML = nouveauTexte;
+            }
+            if (taillePolice) {
+                titreConsigne.style.fontSize = taillePolice;
+            }
+        }
+
+        // Fonction pour mettre à jour l'aspect des slots
+        function updateDisplay() {
+            slots.forEach((slot, index) => {
+                if (index < currentInput.length) {
+                    // On affiche le numéro de la note jouée
+                    //slot.textContent = currentInput[index].replace('son', '');
+                    slot.textContent = currentInput[index];
+                    slot.classList.add('filled');
+                } else {
+                    // On vide les slots restants
+                    slot.textContent = '';
+                    slot.classList.remove('filled', 'error');
+                }
+            });
+        }
+
+        sylus.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                //afficherHint();
+                sylusPressCount++;
+                console.log("toolong="+toolong_count);
+
+                if (!hasWon) {
+                    if (sylusPressCount == 1) sylusCounter = 1;
+                    else if (sylusPressCount == 2) sylusCounter = 2;
+                    else if (sylusPressCount == 3) sylusCounter = 3;
+                    else if (sylusPressCount >= 4 && toolong_count == 2) sylusCounter = 4;
+                    else if (sylusPressCount >= 5 && toolong_count >= 3) sylusCounter = 5;
+                }
+                else sylusCounter = 6;
+                //else {
+                  //  if (toolong_count = 2) sylusCounter++;
+                    //if (sylusCounter >= 2) sylusCounter = 2;
+                //}
+                //sylusSounds["sylus" + sylusCounter].stop();
+                sylusSounds["sylus"+sylusCounter].stop();
+                sylusSounds["sylus"+sylusCounter].play();
+                if (sylusCounter == 5) {
+                    afficherHint();
+                }
+        });
+
+        touches.forEach(touche => {
+            touche.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                
+                // Si l'animation d'erreur est en cours, on ignore les clics
+                if (isLocked) return;
+                
+                const idSon = e.target.dataset.key;
+                
+                if (sons[idSon]) {
+                    sons[idSon].stop();
+                    sons[idSon].play();
+                    console.log(e.target.dataset.key);
+                }
+
+                e.target.classList.add('active');
+                setTimeout(() => e.target.classList.remove('active'), 100);
+
+                // Enregistre l'entrée
+                currentInput.push(idSon);
+                updateDisplay();
+                
+                // Si on a tapé 4 notes, on vérifie
+                if (currentInput.length === secretCode.length) {
+                    if (currentInput.join(',') === secretCode.join(',')) {
+                        // GAGNÉ
+                        setTimeout(() => {
+                            sons["youwin"].play();
+                            sons["found"].play();
+                            affichageCode.style.display = "none";
+                            hasWon = true;
+                            sylusCounter = 6;
+                            //upper.style.display = "block";
+                            afficherImageTemporaire('images/joanyugiyes.png', 2500);
+                            jojophoneCtn.style.backgroundImage = `url('images/jojophonewin.png')`;
+                            setTimeout(() => {
+                                changerTitre("You are a real <s>hum</s>fan after all :')", "3rem");
+                                lienSecret.style.display = "block";
+                                sons["zicfin"].play();
+                            }, 3000);
+                        }, 500);
+                    } else {
+                        // PERDU - Séquence incorrecte
+                        tries++;
+                        setTimeout(() => {
+                        if (isDivisible(tries, 3) && toolong_count <= 2) {
+                            //toolong_sounds[toolong_count].play();
+                            toolong_count++;
+                            errorid++;
+                            console.log("divisible IF");
+                            console.log('toolong' + toolong_count);
+                            toolong_sounds['toolong' + toolong_count].play();
+                            if (toolong_count == 3) {
+                                afficherImageTemporaire('images/goldenfreddy.png', 500);
+                            }
+                            remSize+=0.8;
+                            changerTitre(titleText[toolong_count], remSize+"rem");
+                            //if (toolong_count == 3) toolong_count = 0; 
+                            if (errorid >= 3) errorid = 3;
+                        }
+                            else {
+                                error_sounds["error" + errorid].play();
+                                if (toolong_count > 2 && sylusCounter >= 5) {
+                                    toolong_count++;
+                                    changerTitre(titleText[toolong_count], remSize+"rem");
+                                } /*else if (toolong_count > 5) {
+
+                                }*/
+                            }
+                        }, 100);
+                        console.log(tries);
+                        isLocked = true;
+                        
+                        // Déclenche l'animation d'erreur sur toutes les pastilles
+                        slots.forEach(slot => slot.classList.add('error'));
+                        titreConsigne.classList.add('titre-erreur'); // Fait trembler et rougir le titre
+                        
+                        // Réinitialise après 800ms
+                        setTimeout(() => {
+                            currentInput = [];
+                            updateDisplay();
+                            isLocked = false;
+                            titreConsigne.classList.remove('titre-erreur'); // Réinitialise le titre
+                        }, 800);
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
